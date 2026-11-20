@@ -30,7 +30,8 @@ export default function MisCursos() {
       if (cancelado) return
 
       if (inscripciones.error) {
-        setError(inscripciones.error.message)
+        console.error('No se pudieron cargar las inscripciones', inscripciones.error)
+        setError('No pudimos cargar tus cursos. Probá de nuevo en un momento.')
         setCursos([])
         return
       }

@@ -26,7 +26,12 @@ export default function NuevaContrasena() {
     const { error } = await supabase.auth.updateUser({ password })
     setBusy(false)
     if (error) {
-      setError('No se pudo cambiar la contraseña: ' + error.message)
+      console.error('No se pudo cambiar la contraseña', error)
+      setError(
+        error.message?.includes('should be different')
+          ? 'La contraseña nueva tiene que ser distinta de la anterior.'
+          : 'No pudimos cambiar la contraseña. Pedí un enlace nuevo e intentá otra vez.',
+      )
       return
     }
     setListo(true)

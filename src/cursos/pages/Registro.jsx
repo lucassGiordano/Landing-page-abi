@@ -34,7 +34,10 @@ export default function Registro() {
     })
     setBusy(false)
     if (error) {
-      setError('No se pudo crear la cuenta: ' + error.message)
+      console.error('No se pudo crear la cuenta', error)
+      setError(
+        'No pudimos crear la cuenta. Revisá el email y la contraseña, o probá ingresando si ya tenías una.',
+      )
       return
     }
     if (data.session) {

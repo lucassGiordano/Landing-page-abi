@@ -14,8 +14,12 @@ export default function Catalogo() {
       .eq('status', 'published') // importante: el admin también puede leer borradores
       .order('published_at', { ascending: false })
       .then(({ data, error }) => {
-        if (error) setError(error.message)
-        else setCursos(data)
+        if (error) {
+          console.error('No se pudo cargar el catálogo', error)
+          setError('No pudimos cargar los cursos. Probá de nuevo en un momento.')
+        } else {
+          setCursos(data)
+        }
       })
   }, [])
 

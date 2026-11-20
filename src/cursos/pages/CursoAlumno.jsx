@@ -27,8 +27,10 @@ function VisorArchivo({ contenido }) {
       .createSignedUrl(contenido.storage_path, SEGUNDOS_ENLACE)
       .then(({ data, error }) => {
         if (cancelado) return
-        if (error) setError('No se pudo preparar el archivo: ' + error.message)
-        else setUrl(data.signedUrl)
+        if (error) {
+          console.error('No se pudo preparar el archivo', error)
+          setError('No pudimos abrir el archivo. Probá de nuevo en un momento.')
+        } else setUrl(data.signedUrl)
         setCargando(false)
       })
 
@@ -126,7 +128,8 @@ export default function CursoAlumno() {
 
       if (cancelado) return
       if (errCurso) {
-        setError(errCurso.message)
+        console.error('No se pudo cargar el curso', errCurso)
+        setError('No pudimos cargar el curso. Probá de nuevo en un momento.')
         setEstado('error')
         return
       }
@@ -165,7 +168,8 @@ export default function CursoAlumno() {
 
       if (cancelado) return
       if (errModulos) {
-        setError(errModulos.message)
+        console.error('No se pudieron cargar los módulos', errModulos)
+        setError('No pudimos cargar el contenido del curso. Probá de nuevo en un momento.')
         setEstado('error')
         return
       }
@@ -185,7 +189,8 @@ export default function CursoAlumno() {
 
         if (cancelado) return
         if (errCont) {
-          setError(errCont.message)
+          console.error('No se pudieron cargar los contenidos', errCont)
+          setError('No pudimos cargar el contenido del curso. Probá de nuevo en un momento.')
           setEstado('error')
           return
         }
@@ -271,7 +276,8 @@ export default function CursoAlumno() {
     setGuardandoProgreso(false)
 
     if (error) {
-      setErrorProgreso('No se pudo guardar el avance: ' + error.message)
+      console.error('No se pudo guardar el progreso', error)
+      setErrorProgreso('No pudimos guardar tu avance. Probá de nuevo en un momento.')
       return
     }
 

@@ -4,6 +4,28 @@ import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
 import { coverUrl, formatARS } from '../lib/format.js'
 
+// Solo redirigimos a un checkout de Mercado Pago. Si la respuesta trajera otro
+// dominio, se corta: evita un open redirect si algo del lado de MP cambiara.
+function esCheckoutDeMercadoPago(valor) {
+  try {
+    const url = new URL(valor)
+    if (url.protocol !== 'https:') return false
+    const host = url.hostname.toLowerCase()
+    return [
+      'mercadopago.com',
+      'mercadopago.com.ar',
+      'mercadopago.com.br',
+      'mercadopago.cl',
+      'mercadopago.com.co',
+      'mercadopago.com.mx',
+      'mercadopago.com.pe',
+      'mercadopago.com.uy',
+    ].some((base) => host === base || host.endsWith('.' + base))
+  } catch {
+    return false
+  }
+}
+
 export default function CursoDetalle() {
   const { slug } = useParams()
   const { user } = useAuth()
@@ -24,7 +46,10 @@ export default function CursoDetalle() {
       .order('position', { referencedTable: 'modules', ascending: true })
       .maybeSingle()
       .then(({ data, error }) => {
-        if (error) setError(error.message)
+        if (error) {
+          console.error('No se pudo cargar el curso', error)
+          setError('No pudimos cargar el curso. Probá de nuevo en un momento.')
+        }
         setCurso(data ?? null)
       })
   }, [slug])
@@ -83,6 +108,9 @@ export default function CursoDetalle() {
       }
 
       if (!data?.checkoutUrl) throw new Error('Mercado Pago no devolvió el link de pago')
+      if (!esCheckoutDeMercadoPago(data.checkoutUrl)) {
+        throw new Error('El link de pago no es válido. Probá de nuevo en un momento.')
+      }
       window.location.href = data.checkoutUrl
     } catch (err) {
       setErrorCompra(err.message ?? 'No se pudo iniciar el pago')

@@ -110,6 +110,24 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // Un aviso sin firma válida no toca la base: si escribiéramos una fila por
+  // intento, cualquiera podría inflar `payment_events` con POSTs anónimos.
+  // El detalle queda en los logs de la función para diagnóstico.
+  if (!firmaValida) {
+    console.error('Firma inválida, se ignora la notificación', {
+      dataId,
+      ts,
+      tieneFirma: Boolean(xSignature),
+      tieneRequestId: Boolean(xRequestId),
+    })
+    return new Response('invalid signature', { status: 401 })
+  }
+
+  if (!dataId) {
+    console.error('Notificación válida sin data.id')
+    return new Response('ok', { status: 200 })
+  }
+
   const { data: event, error: eventError } = await admin
     .from('payment_events')
     .insert({
@@ -122,7 +140,7 @@ Deno.serve(async (req: Request) => {
           'x-request-id': xRequestId,
           'user-agent': req.headers.get('user-agent'),
         },
-        firma_valida: firmaValida,
+        firma_valida: true,
         firma_variante: firmaVariante,
       },
     })
@@ -130,29 +148,6 @@ Deno.serve(async (req: Request) => {
     .single()
 
   if (eventError) console.error('No se pudo registrar payment_event', eventError)
-
-  if (!firmaValida) {
-    console.error('Firma inválida, se ignora la notificación', { dataId, ts })
-    if (event) {
-      await admin
-        .from('payment_events')
-        .update({ error: 'firma_invalida', processed_at: new Date().toISOString(), processed: false })
-        .eq('id', event.id)
-    }
-    // 401: no procesamos. (MP reintentará, y si es un atacante, se descarta.)
-    return new Response('invalid signature', { status: 401 })
-  }
-
-  if (!dataId) {
-    console.error('Notificación sin data.id')
-    if (event) {
-      await admin
-        .from('payment_events')
-        .update({ error: 'sin_data_id', processed_at: new Date().toISOString(), processed: false })
-        .eq('id', event.id)
-    }
-    return new Response('ok', { status: 200 })
-  }
 
   const failEvent = async (msg: string) => {
     if (event) {
@@ -220,8 +215,9 @@ Deno.serve(async (req: Request) => {
 
   // 5. Aplicar el estado
   const ahora = new Date().toISOString()
+  const esReembolso = mpStatus === 'refunded' || mpStatusDetail.includes('refund')
 
-  if (mpStatus === 'processed' && mpStatusDetail !== 'partially_refunded') {
+  if (mpStatus === 'processed' && !esReembolso) {
     // Pago acreditado: aprobar la orden y crear la inscripción (idempotente).
     // `paid_at` se escribe solo la primera vez: si Mercado Pago reenvía el aviso
     // (reintenta hasta 96 h), la fecha original del pago no se pisa.
@@ -265,7 +261,7 @@ Deno.serve(async (req: Request) => {
     return new Response('ok', { status: 200 })
   }
 
-  if (mpStatus === 'refunded' || mpStatusDetail === 'partially_refunded') {
+  if (esReembolso) {
     await admin
       .from('orders')
       .update({ status: 'refunded', mp_order_id: String(dataId) })
