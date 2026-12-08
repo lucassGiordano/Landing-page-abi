@@ -30,6 +30,9 @@ export default function Layout() {
               Catálogo
             </NavLink>
           </li>
+          <li>
+            <NavLink to="/retos">Retos</NavLink>
+          </li>
           {user && (
             <li>
               <NavLink to="/mis-cursos">Mis cursos</NavLink>

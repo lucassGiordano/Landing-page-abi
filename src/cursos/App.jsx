@@ -19,6 +19,11 @@ import UsuariosPage from './pages/admin/UsuariosPage.jsx'
 import Catalogo from './pages/Catalogo.jsx'
 import CursoDetalle from './pages/CursoDetalle.jsx'
 import Gracias from './pages/Gracias.jsx'
+import Retos from './pages/Retos.jsx'
+import RetoDetalle from './pages/RetoDetalle.jsx'
+import RetosList from './pages/admin/RetosList.jsx'
+import RetoForm from './pages/admin/RetoForm.jsx'
+import RetoInscriptos from './pages/admin/RetoInscriptos.jsx'
 
 // El aula (y el renderizador de Markdown) se descarga recién cuando un alumno
 // abre una lección: no pesa en la carga del catálogo.
@@ -32,6 +37,8 @@ export default function App() {
         <Route element={<Layout />}>
           <Route path="/" element={<Catalogo />} />
           <Route path="/curso/:slug" element={<CursoDetalle />} />
+          <Route path="/retos" element={<Retos />} />
+          <Route path="/retos/:slug" element={<RetoDetalle />} />
           <Route path="/gracias" element={<Gracias />} />
           <Route path="/login" element={<Login />} />
           <Route path="/registro" element={<Registro />} />
@@ -55,6 +62,10 @@ export default function App() {
           <Route path="cursos/:id/modulos/:moduleId" element={<ContenidosPage />} />
           <Route path="compras" element={<ComprasPage />} />
           <Route path="usuarios" element={<UsuariosPage />} />
+          <Route path="retos" element={<RetosList />} />
+          <Route path="retos/nuevo" element={<RetoForm key="nuevo" />} />
+          <Route path="retos/:id" element={<RetoForm key="editar" />} />
+          <Route path="retos/:id/inscriptos" element={<RetoInscriptos />} />
           </Route>
           </Route>
           <Route path="*" element={<p>Página no encontrada</p>} />

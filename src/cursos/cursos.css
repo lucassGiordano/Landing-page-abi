@@ -464,3 +464,46 @@ tbody tr{ border-top:1px solid var(--line); }
   .buy-box{ padding:1.6rem; }
   table{ display:block; overflow-x:auto; }
 }
+/* ---------- retos ---------- */
+.retos-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(280px, 1fr)); gap:1.6rem; }
+.reto-card{
+  background:var(--cream);
+  border-top:4px solid var(--clay);
+  padding:1.6rem 1.6rem 1.4rem;
+  display:flex;
+  flex-direction:column;
+  gap:0.6rem;
+  transition:transform 0.25s ease, box-shadow 0.25s ease;
+}
+.reto-card:hover{ transform:translateY(-3px); box-shadow:0 12px 28px rgba(35,41,32,0.12); }
+.reto-card h3{ margin:0; font-size:1.35rem; }
+.reto-card h3 a:hover{ text-decoration:none; color:var(--clay); }
+.reto-cuando{ font-size:0.72rem; letter-spacing:0.18em; text-transform:uppercase; font-weight:600; color:var(--clay); margin:0; }
+.reto-desc{
+  color:var(--ink-soft);
+  margin:0;
+  display:-webkit-box;
+  -webkit-line-clamp:4;
+  -webkit-box-orient:vertical;
+  overflow:hidden;
+}
+.reto-dia{ font-family:'Fraunces', serif; font-size:1.05rem; color:var(--root-dark); margin:0; }
+.reto-accion{ margin-top:auto; display:flex; flex-direction:column; gap:0.5rem; align-items:flex-start; padding-top:0.6rem; width:100%; }
+.reto-accion .btn{ width:100%; text-align:center; }
+.reto-anotado{ margin:0; color:var(--root-mid); font-weight:600; font-size:0.9rem; }
+.reto-baja{ background:none; border:none; padding:0; color:var(--ink-soft); font:inherit; font-size:0.8rem; text-decoration:underline; cursor:pointer; }
+.reto-baja:hover{ color:var(--clay); }
+.reto-aviso{ margin:0; font-size:0.82rem; color:var(--root-mid); }
+.reto-error{ color:crimson; margin:0; font-size:0.9rem; }
+.reto-paso{ margin:0; font-size:0.85rem; color:var(--ink-soft); }
+
+.reto-detalle{ max-width:760px; margin:0 auto; display:grid; gap:1.2rem; }
+.reto-detalle .back{ font-size:0.76rem; letter-spacing:0.14em; text-transform:uppercase; font-weight:600; }
+.reto-detalle h2{ margin:0; }
+.reto-detalle-fecha{ font-family:'Fraunces', serif; font-size:1.2rem; color:var(--clay); margin:0; }
+.reto-detalle-desc{ white-space:pre-line; font-size:1.02rem; color:var(--ink-soft); }
+.reto-caja{ background:var(--cream); border-left:4px solid var(--root-mid); padding:1.3rem 1.5rem; display:grid; gap:0.5rem; }
+.reto-caja h3{ margin:0; font-size:1.1rem; }
+.reto-caja ul{ margin:0; display:grid; gap:0.35rem; }
+.reto-nota{ font-size:0.85rem; margin:0; }
+.reto-detalle .reto-accion{ max-width:320px; }

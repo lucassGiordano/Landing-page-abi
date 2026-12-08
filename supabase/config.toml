@@ -420,3 +420,13 @@ enabled = true
 # formatted with uppercase keywords, indent 2, max width 180, trailing commas,
 # and column/key alignment. Set to "null" to emit raw, unformatted SQL.
 # format_options = "{\"keywordCase\":\"upper\",\"indent\":2,\"maxWidth\":180,\"commaStyle\":\"trailing\"}"
+
+# --- Funciones de retos ---------------------------------------------------
+# retos-bienvenida la llama el navegador con la sesión del alumno.
+[functions.retos-bienvenida]
+verify_jwt = true
+
+# retos-cron la llama pg_cron, que no tiene sesión: se protege con el header
+# x-cron-secret (variable RETOS_CRON_SECRET).
+[functions.retos-cron]
+verify_jwt = false

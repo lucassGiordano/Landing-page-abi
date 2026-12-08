@@ -13,6 +13,9 @@ export default function AdminLayout() {
         <NavLink to="/admin/compras" style={estilo}>
           Compras
         </NavLink>
+        <NavLink to="/admin/retos" style={estilo}>
+          Retos
+        </NavLink>
         <NavLink to="/admin/usuarios" style={estilo}>
           Usuarios
         </NavLink>
