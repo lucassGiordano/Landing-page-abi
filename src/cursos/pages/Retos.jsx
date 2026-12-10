@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
-import { cuandoEs, fechaLarga, hoyART } from '../lib/retos.js'
+import { cuandoEs, hoyART, resumenSesiones, sesionesNormalizadas } from '../lib/retos.js'
 import BotonReto from '../components/BotonReto.jsx'
 
 export default function Retos() {
@@ -15,9 +15,10 @@ export default function Retos() {
     let cancelado = false
     supabase
       .from('retos')
-      .select('id, slug, title, description, fecha')
+      .select(
+        'id, slug, title, subtitle, description, fecha, image_url, sessions, platform, duration_min, capacity',
+      )
       .eq('status', 'published')
-      .gte('fecha', hoyART())
       .order('fecha', { ascending: true })
       .then(({ data, error }) => {
         if (cancelado) return
@@ -25,7 +26,15 @@ export default function Retos() {
           console.error('No se pudieron cargar los retos', error)
           setError('No pudimos cargar los retos. Probá de nuevo en un momento.')
         } else {
-          setRetos(data)
+          // Un reto de varios días sigue abierto hasta el último.
+          const hoy = hoyART()
+          setRetos(
+            (data ?? []).filter((r) => {
+              const dias = sesionesNormalizadas(r.sessions)
+              const ultimo = dias.length ? dias[dias.length - 1].fecha : r.fecha
+              return ultimo >= hoy
+            }),
+          )
         }
       })
     return () => {
@@ -71,8 +80,8 @@ export default function Retos() {
         <span className="eyebrow">Cuerpo Raíz · Retos</span>
         <h2>Retos</h2>
         <p>
-          Encuentros con fecha. Te anotás con tu cuenta y te escribimos por mail una semana antes y
-          el mismo día, para que no se te pase.
+          Encuentros con fecha. Te anotás con tu cuenta y te avisamos por mail antes de que
+          empiecen, para que no se te pase.
         </p>
       </div>
 
@@ -86,12 +95,21 @@ export default function Retos() {
         <div className="retos-grid">
           {retos.map((reto) => (
             <article className="reto-card" key={reto.id}>
+              {reto.image_url && (
+                <img
+                  className="reto-card-img"
+                  src={reto.image_url}
+                  alt=""
+                  loading="lazy"
+                />
+              )}
               <p className="reto-cuando">{cuandoEs(reto.fecha)}</p>
               <h3>
                 <Link to={`/retos/${reto.slug}`}>{reto.title}</Link>
               </h3>
+              {reto.subtitle && <p className="reto-sub">{reto.subtitle}</p>}
+              <p className="reto-dia">{resumenSesiones(reto.sessions, reto.fecha)}</p>
               <p className="reto-desc">{reto.description}</p>
-              <p className="reto-dia">{fechaLarga(reto.fecha)}</p>
               <BotonReto
                 reto={reto}
                 anotado={anotados.has(reto.id)}

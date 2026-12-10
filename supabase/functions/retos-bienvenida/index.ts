@@ -68,7 +68,7 @@ Deno.serve(async (req: Request) => {
 
   const { data: reto, error: retoError } = await admin
     .from('retos')
-    .select('id, title, slug, description, fecha, status')
+    .select('id, title, slug, description, fecha, status, subtitle, platform, sessions, whatsapp_url')
     .eq('id', retoId)
     .maybeSingle()
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase.js'
 import { useAuth } from '../context/AuthContext.jsx'
-import { diasPara } from '../lib/retos.js'
+import { diasPara, sesionesNormalizadas } from '../lib/retos.js'
 
 // Botón de anotarse / darse de baja. Se usa igual en la lista y en el detalle.
 export default function BotonReto({ reto, anotado, onCambio }) {
@@ -12,7 +12,9 @@ export default function BotonReto({ reto, anotado, onCambio }) {
   const [error, setError] = useState('')
   const [aviso, setAviso] = useState('')
 
-  const paso = diasPara(reto.fecha) < 0
+  const dias = sesionesNormalizadas(reto.sessions)
+  const ultimoDia = dias.length ? dias[dias.length - 1].fecha : reto.fecha
+  const paso = diasPara(ultimoDia) < 0
 
   async function anotarse() {
     setError('')

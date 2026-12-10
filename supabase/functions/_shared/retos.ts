@@ -50,13 +50,72 @@ export function fechaLarga(fecha: string): string {
   }).format(new Date(Date.UTC(y, m - 1, d, 12)))
 }
 
-export type TipoMail = 'bienvenida' | 'recordatorio7' | 'recordatorio_dia'
+export type TipoMail = 'bienvenida' | 'aviso1' | 'aviso2' | 'aviso3'
+
+export type Sesion = { fecha: string; hora?: string; link?: string }
 
 export type RetoMail = {
   title: string
   slug: string
   description: string
   fecha: string
+  subtitle?: string | null
+  platform?: string | null
+  sessions?: Sesion[] | null
+  whatsapp_url?: string | null
+  aviso1_at?: string | null
+  aviso2_at?: string | null
+  aviso3_at?: string | null
+}
+
+const MESES = [
+  'enero',
+  'febrero',
+  'marzo',
+  'abril',
+  'mayo',
+  'junio',
+  'julio',
+  'agosto',
+  'septiembre',
+  'octubre',
+  'noviembre',
+  'diciembre',
+]
+
+/**
+ * "16, 17 y 18 de diciembre de 2026, a las 18:00".
+ * Si el reto no tiene sesiones cargadas, cae a la fecha suelta.
+ */
+export function sesionesTexto(reto: RetoMail): string {
+  const sesiones = (reto.sessions ?? []).filter((s) => s?.fecha)
+  if (!sesiones.length) return fechaLarga(reto.fecha)
+
+  const fechas = sesiones.map((s) => s.fecha)
+  const horas = [...new Set(sesiones.map((s) => s.hora).filter(Boolean))] as string[]
+  const dia = (f: string) => Number(f.slice(8, 10))
+  const mismoMes = new Set(fechas.map((f) => f.slice(0, 7))).size === 1
+
+  let texto: string
+  if (mismoMes) {
+    const mes = MESES[Number(fechas[0].slice(5, 7)) - 1]
+    const anio = fechas[0].slice(0, 4)
+    texto =
+      fechas.length === 1
+        ? `${dia(fechas[0])} de ${mes} de ${anio}`
+        : `${fechas.slice(0, -1).map(dia).join(', ')} y ${dia(fechas[fechas.length - 1])} de ${mes} de ${anio}`
+  } else {
+    texto = fechas.map((f) => fechaLarga(f)).join(' · ')
+  }
+
+  if (horas.length === 1) texto += `, a las ${horas[0]}`
+  else if (horas.length > 1) texto += `, a las ${horas.join(' y ')}`
+  return texto
+}
+
+/** Link de la primera sesión cargada (Zoom, Meet, etc.). */
+export function primerLink(reto: RetoMail): string {
+  return (reto.sessions ?? []).find((s) => s?.link)?.link ?? ''
 }
 
 function esc(texto: string): string {
@@ -69,8 +128,9 @@ function esc(texto: string): string {
 
 export function asuntoMail(tipo: TipoMail, reto: RetoMail): string {
   if (tipo === 'bienvenida') return `Ya estás anotado en ${reto.title}`
-  if (tipo === 'recordatorio7') return `Falta una semana para ${reto.title}`
-  return `Hoy es ${reto.title}`
+  if (tipo === 'aviso1') return `Falta poco para ${reto.title}`
+  if (tipo === 'aviso2') return `Ya casi arranca ${reto.title}`
+  return `Último aviso: ${reto.title}`
 }
 
 // `previo` se arma acá con el texto ya escapado: es HTML propio, no input del usuario.
@@ -80,37 +140,55 @@ function cuerpoMail(tipo: TipoMail, reto: RetoMail): {
   cierre: string
   boton: string
 } {
-  const cuando = esc(fechaLarga(reto.fecha))
+  const cuando = esc(sesionesTexto(reto))
   const tituloReto = `<strong>${esc(reto.title)}</strong>`
+  const donde = reto.platform ? ` Es por ${esc(reto.platform)}.` : ''
+  const grupo = reto.whatsapp_url
+    ? `<p style="margin:14px 0 0;">El grupo del reto está acá: <a href="${esc(reto.whatsapp_url)}" style="color:#b3603f;">entrar al grupo de WhatsApp</a>.</p>`
+    : ''
+  const link = primerLink(reto)
+  const enlace = link
+    ? `<p style="margin:14px 0 0;">Para entrar: <a href="${esc(link)}" style="color:#b3603f;">${esc(link)}</a></p>`
+    : ''
 
   if (tipo === 'bienvenida') {
     return {
       titulo: 'Te anotaste',
-      previo: `<p style="margin:0 0 14px;">Quedaste anotado en ${tituloReto}, el ${cuando}. Te vamos a escribir dos veces más: una semana antes y el mismo día, para que no se te pase.</p>`,
-      cierre: 'Si no querés participar, podés cancelar tu anotación desde la página del reto.',
+      previo: `<p style="margin:0 0 14px;">Quedaste anotado en ${tituloReto}: ${cuando}.${donde}</p>${grupo}`,
+      cierre: 'Te escribo antes del encuentro para que no se te pase. Si no podés, cancelá tu anotación desde la página del reto.',
       boton: 'Ver el reto',
     }
   }
 
-  if (tipo === 'recordatorio7') {
+  if (tipo === 'aviso1') {
     return {
-      titulo: 'Falta una semana',
-      previo: `<p style="margin:0 0 14px;">El ${cuando} es ${tituloReto}. Falta una semana: andá reservando el momento y contale a quien quieras invitarlo.</p>`,
-      cierre: 'Te vuelvo a escribir el mismo día con el recordatorio final.',
+      titulo: 'Falta poco',
+      previo: `<p style="margin:0 0 14px;">${tituloReto} empieza el ${cuando}. Andá reservando ese momento para vos: es tu espacio.</p>${grupo}`,
+      cierre: 'Te vuelvo a escribir en unos días con el último recordatorio.',
+      boton: 'Ver los detalles',
+    }
+  }
+
+  if (tipo === 'aviso2') {
+    return {
+      titulo: 'Ya casi',
+      previo: `<p style="margin:0 0 14px;">Faltan pocos días para ${tituloReto}: ${cuando}.${donde}</p>${enlace}`,
+      cierre: 'El mismo día te mando el último aviso con el horario.',
       boton: 'Ver los detalles',
     }
   }
 
   return {
-    titulo: 'Es hoy',
-    previo: `<p style="margin:0 0 14px;">${tituloReto} es hoy, ${cuando}. Este es el último recordatorio: nos vemos.</p>`,
-    cierre: 'Si no podés participar, cancelá tu anotación desde la página del reto.',
+    titulo: 'Último aviso',
+    previo: `<p style="margin:0 0 14px;">${tituloReto} empieza el ${cuando}.${donde}</p>${enlace}`,
+    cierre: 'Si no podés participar, respondé este mail y lo resolvemos.',
     boton: 'Abrir el reto',
   }
 }
 
 export function htmlMail(tipo: TipoMail, reto: RetoMail, nombre: string): string {
   const url = `${baseUrl()}/cursos/retos/${reto.slug}`
+  const cuando = sesionesTexto(reto)
   const { titulo, previo, cierre, boton } = cuerpoMail(tipo, reto)
   const saludo = nombre ? `Hola, ${esc(nombre)}:` : 'Hola:'
 
@@ -164,19 +242,24 @@ export function htmlMail(tipo: TipoMail, reto: RetoMail, nombre: string): string
 }
 
 export function textoMail(tipo: TipoMail, reto: RetoMail, nombre: string): string {
-  const cuando = fechaLarga(reto.fecha)
+  const cuando = sesionesTexto(reto)
   const saludo = nombre ? `Hola, ${nombre}:` : 'Hola:'
   const url = `${baseUrl()}/cursos/retos/${reto.slug}`
+  const donde = reto.platform ? ` Es por ${reto.platform}.` : ''
+  const grupo = reto.whatsapp_url ? `Grupo de WhatsApp: ${reto.whatsapp_url}` : ''
   const cuerpo =
     tipo === 'bienvenida'
-      ? `Quedaste anotado en ${reto.title}, el ${cuando}. Te vamos a escribir una semana antes y el mismo día.`
-      : tipo === 'recordatorio7'
-        ? `El ${cuando} es ${reto.title}. Falta una semana.`
-        : `${reto.title} es hoy, ${cuando}. Este es el último recordatorio.`
+      ? `Quedaste anotado en ${reto.title}: ${cuando}.${donde}`
+      : tipo === 'aviso1'
+        ? `${reto.title} empieza el ${cuando}. Andá reservando ese momento para vos.`
+        : tipo === 'aviso2'
+          ? `Faltan pocos días para ${reto.title}: ${cuando}.${donde}`
+          : `${reto.title} empieza el ${cuando}. Este es el último aviso.${donde}`
 
   return `${saludo}
 
 ${cuerpo}
+${grupo}
 
 ${reto.description || ''}
 

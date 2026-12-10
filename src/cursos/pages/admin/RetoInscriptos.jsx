@@ -35,7 +35,7 @@ export default function RetoInscriptos() {
     async function cargar() {
       const { data: r, error: retoError } = await supabase
         .from('retos')
-        .select('id, title, slug, fecha, status')
+        .select('id, title, slug, fecha, status, aviso1_at, aviso2_at, aviso3_at')
         .eq('id', id)
         .single()
 
@@ -49,7 +49,7 @@ export default function RetoInscriptos() {
 
       const { data: registros, error: regError } = await supabase
         .from('reto_registros')
-        .select('id, user_id, created_at, bienvenida_at, recordatorio7_at, recordatorio_dia_at')
+        .select('id, user_id, created_at, bienvenida_at, aviso1_at, aviso2_at, aviso3_at')
         .eq('reto_id', id)
         .order('created_at', { ascending: false })
 
@@ -101,6 +101,13 @@ export default function RetoInscriptos() {
       {reto && (
         <p style={{ margin: '4px 0 16px' }}>
           {fechaLarga(reto.fecha)} · {reto.status === 'published' ? 'Publicado' : 'Borrador'}
+          <br />
+          <small>
+            Avisos:{' '}
+            {[reto.aviso1_at, reto.aviso2_at, reto.aviso3_at]
+              .map((a) => (a ? fechaHora(a) : '—'))
+              .join(' · ')}
+          </small>
         </p>
       )}
 
@@ -122,8 +129,15 @@ export default function RetoInscriptos() {
               <th>Email</th>
               <th>Se anotó</th>
               <th title="Mail de bienvenida">Bienvenida</th>
-              <th title="Recordatorio una semana antes">7 días</th>
-              <th title="Recordatorio el mismo día">El día</th>
+              <th title={reto?.aviso1_at ? `Programado: ${fechaHora(reto.aviso1_at)}` : 'Sin programar'}>
+                Aviso 1
+              </th>
+              <th title={reto?.aviso2_at ? `Programado: ${fechaHora(reto.aviso2_at)}` : 'Sin programar'}>
+                Aviso 2
+              </th>
+              <th title={reto?.aviso3_at ? `Programado: ${fechaHora(reto.aviso3_at)}` : 'Sin programar'}>
+                Aviso 3
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -136,10 +150,13 @@ export default function RetoInscriptos() {
                   <Marca valor={f.bienvenida_at} />
                 </td>
                 <td>
-                  <Marca valor={f.recordatorio7_at} />
+                  <Marca valor={f.aviso1_at} />
                 </td>
                 <td>
-                  <Marca valor={f.recordatorio_dia_at} />
+                  <Marca valor={f.aviso2_at} />
+                </td>
+                <td>
+                  <Marca valor={f.aviso3_at} />
                 </td>
               </tr>
             ))}
@@ -149,9 +166,9 @@ export default function RetoInscriptos() {
 
       {total > 0 && (
         <p style={{ marginTop: 16, fontSize: '0.85rem' }}>
-          Los recordatorios salen solos todos los días a las 10:00 (hora de Argentina). Si un mail
-          figura sin enviar, se reintenta al día siguiente. Pasá el mouse por el ✓ para ver la
-          fecha y hora del envío.
+          Cada aviso sale solo dentro de la hora que cargaste en el reto. Si un mail figura sin
+          enviar, se reintenta a la hora siguiente. Pasá el mouse por el ✓ para ver la fecha y hora
+          del envío.
         </p>
       )}
     </div>

@@ -1,15 +1,15 @@
 // retos-cron
-// Se ejecuta una vez por día (pg_cron, 10:00 de Argentina) y manda:
-//   1. Los recordatorios de "falta una semana" (retos que caen dentro de 7 días).
-//   2. Los recordatorios del "es hoy" (retos que caen hoy).
-//   3. Reintentos de bienvenidas que quedaron sin enviar (el navegador se cerró
+// Se ejecuta cada hora (pg_cron) y manda:
+//   1. Los tres avisos de cada reto, cuando llega la hora que cargó Abigail.
+//   2. Reintentos de bienvenidas que quedaron sin enviar (el navegador se cerró
 //      antes de que respondiera `retos-bienvenida`).
 //
 // Se despliega SIN verificación de JWT porque la llama pg_cron, que no tiene
 // sesión. La autenticidad se prueba con el header `x-cron-secret`.
 //
 // Cada envío marca su columna *_at como candado: si el cron se ejecuta dos
-// veces, el segundo no repite el mail.
+// veces, el segundo no repite el mail. Si el envío falla, el candado se libera
+// y se reintenta en la próxima pasada.
 
 import {
   adminClient,
@@ -24,11 +24,21 @@ import {
   type TipoMail,
 } from '../_shared/retos.ts'
 
-const COLUMNA: Record<TipoMail, 'bienvenida_at' | 'recordatorio7_at' | 'recordatorio_dia_at'> = {
+type TipoAviso = 'aviso1' | 'aviso2' | 'aviso3'
+
+const COLUMNA: Record<TipoMail, 'bienvenida_at' | 'aviso1_at' | 'aviso2_at' | 'aviso3_at'> = {
   bienvenida: 'bienvenida_at',
-  recordatorio7: 'recordatorio7_at',
-  recordatorio_dia: 'recordatorio_dia_at',
+  aviso1: 'aviso1_at',
+  aviso2: 'aviso2_at',
+  aviso3: 'aviso3_at',
 }
+
+const CAMPOS_RETO =
+  'id, title, slug, description, fecha, subtitle, platform, sessions, whatsapp_url, aviso1_at, aviso2_at, aviso3_at'
+
+// Si un aviso quedó sin enviar hace más de una semana, ya no se manda: sería
+// un mail viejo sobre algo que pasó.
+const VENTANA_DIAS = 7
 
 const LOTE = 100
 const MAX_LOTES = 10
@@ -38,6 +48,7 @@ type Fila = {
   id: string
   user_id: string
   reto_id: string
+  created_at: string
   retos: RetoMail | RetoMail[] | null
 }
 
@@ -122,7 +133,7 @@ async function enviarLote(admin: Admin, filas: Fila[], tipo: TipoMail) {
         } catch (err) {
           errores++
           console.error(`No se pudo enviar ${tipo}`, err)
-          // Se libera el candado para que el próximo día reintente.
+          // Se libera el candado para que la próxima pasada reintente.
           await admin.from('reto_registros').update({ [columna]: null }).eq('id', fila.id)
           await registrarEnvio(admin, {
             retoId: fila.reto_id,
@@ -134,6 +145,61 @@ async function enviarLote(admin: Admin, filas: Fila[], tipo: TipoMail) {
         }
       }),
     )
+  }
+
+  return { enviados, errores }
+}
+
+/**
+ * Manda un aviso (1..3) a todos los anotados de los retos cuya hora ya pasó.
+ * Solo a quien ya estaba anotado cuando el aviso estaba programado: el que se
+ * anota tarde no recibe un aviso vencido.
+ */
+async function enviarAviso(admin: Admin, tipo: TipoAviso) {
+  const columna = COLUMNA[tipo]
+  const ahora = new Date()
+  const desde = new Date(ahora.getTime() - VENTANA_DIAS * 24 * 60 * 60 * 1000).toISOString()
+
+  const { data: retos, error } = await admin
+    .from('retos')
+    .select(`id, ${columna}`)
+    .eq('status', 'published')
+    .lte(columna, ahora.toISOString())
+    .gte(columna, desde)
+
+  if (error) {
+    console.error(`No se pudieron leer los retos para ${tipo}`, error)
+    return { enviados: 0, errores: 1 }
+  }
+
+  let enviados = 0
+  let errores = 0
+
+  for (const reto of retos ?? []) {
+    const programado = reto[columna] as string | null
+    if (!programado) continue
+
+    for (let lote = 0; lote < MAX_LOTES; lote++) {
+      const { data, error: regError } = await admin
+        .from('reto_registros')
+        .select(`id, user_id, reto_id, created_at, retos(${CAMPOS_RETO})`)
+        .eq('reto_id', reto.id as string)
+        .is(columna, null)
+        .lte('created_at', programado)
+        .limit(LOTE)
+
+      if (regError) {
+        console.error(`No se pudieron leer los registros (${tipo})`, regError)
+        errores++
+        break
+      }
+      if (!data?.length) break
+
+      const r = await enviarLote(admin, data as Fila[], tipo)
+      enviados += r.enviados
+      errores += r.errores
+      if (data.length < LOTE) break
+    }
   }
 
   return { enviados, errores }
@@ -154,87 +220,33 @@ Deno.serve(async (req: Request) => {
   }
 
   const admin = adminClient()
-  const hoy = hoyART()
-  const en7 = sumarDias(hoy, 7)
-  const resumen = { hoy, en7, bienvenida: 0, recordatorio7: 0, recordatorio_dia: 0, errores: 0 }
 
-  // Retos publicados que caen hoy y dentro de siete días.
-  const { data: retos, error: retosError } = await admin
-    .from('retos')
-    .select('id, title, slug, description, fecha')
-    .eq('status', 'published')
-    .in('fecha', [hoy, en7])
-
-  if (retosError) {
-    console.error('No se pudieron leer los retos', retosError)
-    return new Response(JSON.stringify({ ok: false, error: 'retos' }), { status: 500 })
+  const resumen = {
+    aviso1: 0,
+    aviso2: 0,
+    aviso3: 0,
+    bienvenida: 0,
+    errores: 0,
   }
 
-  const retosHoy = (retos ?? []).filter((r) => r.fecha === hoy)
-  const retosEn7 = (retos ?? []).filter((r) => r.fecha === en7)
-
-  // 1. Recordatorio de una semana. Se omite a quien se anotó en las últimas
-  //    24 h: ya recibió la bienvenida y dos mails el mismo día sobran.
-  if (retosEn7.length) {
-    const corte = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
-    for (let lote = 0; lote < MAX_LOTES; lote++) {
-      const { data, error } = await admin
-        .from('reto_registros')
-        .select('id, user_id, reto_id, retos(id, title, slug, description, fecha)')
-        .in('reto_id', retosEn7.map((r) => r.id))
-        .is('recordatorio7_at', null)
-        .lte('created_at', corte)
-        .limit(LOTE)
-
-      if (error) {
-        console.error('No se pudieron leer los registros (7 días)', error)
-        resumen.errores++
-        break
-      }
-      if (!data?.length) break
-
-      const r = await enviarLote(admin, data as Fila[], 'recordatorio7')
-      resumen.recordatorio7 += r.enviados
-      resumen.errores += r.errores
-      if (data.length < LOTE) break
-    }
+  for (const tipo of ['aviso1', 'aviso2', 'aviso3'] as TipoAviso[]) {
+    const r = await enviarAviso(admin, tipo)
+    resumen[tipo] += r.enviados
+    resumen.errores += r.errores
   }
 
-  // 2. Recordatorio del día.
-  if (retosHoy.length) {
-    for (let lote = 0; lote < MAX_LOTES; lote++) {
-      const { data, error } = await admin
-        .from('reto_registros')
-        .select('id, user_id, reto_id, retos(id, title, slug, description, fecha)')
-        .in('reto_id', retosHoy.map((r) => r.id))
-        .is('recordatorio_dia_at', null)
-        .limit(LOTE)
-
-      if (error) {
-        console.error('No se pudieron leer los registros (día)', error)
-        resumen.errores++
-        break
-      }
-      if (!data?.length) break
-
-      const r = await enviarLote(admin, data as Fila[], 'recordatorio_dia')
-      resumen.recordatorio_dia += r.enviados
-      resumen.errores += r.errores
-      if (data.length < LOTE) break
-    }
-  }
-
-  // 3. Bienvenidas que quedaron pendientes (falló la llamada del navegador).
-  //    Se esperan 15 minutos para no pisar una llamada que está en curso.
+  // Bienvenidas que quedaron pendientes (falló la llamada del navegador).
+  // Se esperan 15 minutos para no pisar una llamada que está en curso.
   {
+    const hoy = hoyART()
     const corte = new Date(Date.now() - 15 * 60 * 1000).toISOString()
     for (let lote = 0; lote < MAX_LOTES; lote++) {
       const { data, error } = await admin
         .from('reto_registros')
-        .select('id, user_id, reto_id, retos!inner(id, title, slug, description, fecha)')
+        .select(`id, user_id, reto_id, created_at, retos!inner(${CAMPOS_RETO})`)
         .is('bienvenida_at', null)
         .eq('retos.status', 'published')
-        .gte('retos.fecha', hoy)
+        .gte('retos.fecha', sumarDias(hoy, -VENTANA_DIAS))
         .lte('created_at', corte)
         .gte('created_at', new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString())
         .limit(LOTE)

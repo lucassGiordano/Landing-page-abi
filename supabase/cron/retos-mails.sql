@@ -1,4 +1,8 @@
--- Programación del envío diario de recordatorios de retos.
+-- Programación del envío de avisos de retos.
+--
+-- Corre cada hora: cada reto tiene sus tres avisos con fecha y hora exactas, y
+-- el cron manda los que ya vencieron. Así Abigail puede poner un aviso a las
+-- 12:00 y sale a las 12:05, sin tocar código.
 --
 -- NO es una migración: contiene el secreto del cron, y los secretos no se
 -- versionan. Se corre UNA vez a mano en el SQL Editor, después de:
@@ -21,7 +25,7 @@ where exists (select 1 from cron.job where jobname = 'retos-mails');
 
 select cron.schedule(
   'retos-mails',
-  '0 13 * * *',   -- 13:00 UTC = 10:00 de Argentina (sin horario de verano)
+  '5 * * * *',   -- cada hora, en el minuto 5
   $$
   select net.http_post(
     url := 'https://bvauhsmzzryqzglvdecq.supabase.co/functions/v1/retos-cron',
